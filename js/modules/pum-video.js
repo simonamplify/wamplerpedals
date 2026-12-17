@@ -1,3 +1,6 @@
+// Prevent Divi YouTube players from adding iframe navigation entries to browser
+// history. Stop and reset players when a popup closes or a slider changes, then
+// restore them without autoplay so hidden videos cannot resume in the background.
 export function pumVideo() {
     (function ($) {
         function youtubeUrl(iframe) {
@@ -6,6 +9,7 @@ export function pumVideo() {
 
             let url;
             try {
+                // Divi can insert a literal &amp; into the iframe's src.
                 url = new URL(src.replace(/&amp;/g, '&'), document.baseURI);
             } catch (error) {
                 console.error('Invalid popup video URL:', error);
@@ -32,6 +36,8 @@ export function pumVideo() {
                 const url = youtubeUrl(iframe);
                 if (!url) return;
 
+                // Stop playback without navigating the existing iframe, then
+                // preserve its position and restore it without autoplay.
                 url.searchParams.delete('autoplay');
                 const placeholder = document.createComment('video player');
                 $(iframe)
@@ -89,9 +95,11 @@ export function pumVideo() {
                     $(this).hide();
                 });
             },
+            // Run before Divi's delegated click handler changes the iframe URL.
             true
         );
 
+        // Remove players before Popup Maker's close handler can reload them.
         $(document).on('pumBeforeClose', '.pum', function () {
             const $popup = $(this);
             const savedVideos = removeVideos($popup);
@@ -110,7 +118,7 @@ export function pumVideo() {
             $popup.removeData('pumSavedVideos');
         });
 
-        // Divi reloads outgoing iframes during the slide transition.
+        // Keep outgoing players detached until Divi finishes reloading slides.
         $(document).on('slide', '.et_pb_video_slider .et_pb_slider', function (event, slides) {
             const savedVideos = removeVideos(slides.current);
             if (savedVideos.length) {
